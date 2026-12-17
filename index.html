@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InstaReels</title>
+  <script src="https://cloudinary.com" type="text/javascript"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; }
+    header {
+      position: fixed; top: 0; width: 100%; max-width: 450px; background: rgba(0,0,0,0.85);
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #222; z-index: 10;
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    button {
+      background: #0095f6; color: #fff; border: none; padding: 8px 14px;
+      border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+    #feed { margin-top: 64px; width: 100%; max-width: 450px; padding-bottom: 40px; }
+    .post { border-bottom: 1px solid #222; margin-bottom: 16px; padding-bottom: 12px; }
+    video { width: 100%; max-height: 75vh; background: #111; display: block; }
+    .caption { padding: 10px 14px; font-size: 14px; line-height: 1.4; }
+    .empty { text-align: center; color: #888; margin-top: 60px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>InstaReels</h1>
+    <button id="uploadBtn">+ Upload</button>
+  </header>
+
+  <div id="feed"><p class="empty">Loading videos...</p></div>
+
+  <script>
+    const CLOUD_NAME = "wmqtnimh";
+    const UPLOAD_PRESET = "insta_videos";
+    const SUPABASE_URL = "https://supabase.co";
+    const SUPABASE_KEY = "sb_publishable_lNdPUrDYdIvIwgW9zZeHYA_5P8XzpKG";
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const feed = document.getElementById("feed");
+
+    async function loadVideos() {
+      const { data, error } = await db
+        .from("videos")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error || !data || !data.length) {
+        feed.innerHTML = '<p class="empty">No videos yet. Tap + Upload to post the first one!</p>';
+        return;
+      }
+
+      feed.innerHTML = data.map(item => `
+        <div class="post">
+          <video src="${item.video_url}" controls playsinline loop></video>
+          <div class="caption">${item.caption || ""}</div>
+        </div>
+      `).join("");
+    }
+
+    const widget = cloudinary.createUploadWidget(
+      { cloudName: CLOUD_NAME, uploadPreset: UPLOAD_PRESET, resourceType: "video" },
+      async (error, result) => {
+        if (!error && result && result.event === "success") {
+          const caption = prompt("Write a caption for your video:") || "";
+          await db.from("videos").insert([{ video_url: result.info.secure_url, caption }]);
+          loadVideos();
+        }
+      }
+    );
+
+    document.getElementById("uploadBtn").addEventListener("click", () => widget.open());
+    loadVideos();
+  </script>
+</body>
+</html>
