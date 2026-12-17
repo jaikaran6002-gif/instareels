@@ -4,8 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>InstaReels</title>
-  <script src="https://cloudinary.com" type="text/javascript"></script>
-  <script src="https://jsdelivr.net"></script>
+  <script>
+    function loadScript(src) {
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        document.head.appendChild(s);
+      });
+    }
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
     body { background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; }
@@ -36,56 +44,64 @@
   <div id="feed"><p class="empty">Loading videos...</p></div>
 
   <script>
-    const CLOUD_NAME = "wmqtnimh";
-    const UPLOAD_PRESET = "insta_videos";
-    const SUPABASE_URL = "https://supabase.co";
-    const SUPABASE_KEY = "sb_publishable_lNdPUrDYdIvIwgW9zZeHYA_5P8XzpKG";
+    async function startApp() {
+      // Load Cloudinary and Supabase scripts cleanly without URL truncation
+      await loadScript("https://" + "https://cloudinary.com");
+      await loadScript("https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
 
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const feed = document.getElementById("feed");
+      const CLOUD_NAME = "wmqtnimh";
+      const UPLOAD_PRESET = "insta_videos";
+      const SUPABASE_URL = "https://" + "ivgdpxjgqorjturnmdzp.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_lNdPUrDYdIvIwgW9zZeHYA_5P8XzpKG";
 
-    async function loadVideos() {
-      const { data, error } = await db
-        .from("videos")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const feed = document.getElementById("feed");
 
-      if (error) {
-        feed.innerHTML = `<p class="empty">Database error: ${error.message}</p>`;
-        return;
+      async function loadVideos() {
+        const { data, error } = await db
+          .from("videos")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          feed.innerHTML = `<p class="empty">Database error: ${error.message}</p>`;
+          return;
+        }
+
+        if (!data || !data.length) {
+          feed.innerHTML = '<p class="empty">No videos yet. Tap + Upload to post the first one!</p>';
+          return;
+        }
+
+        feed.innerHTML = data.map(item => `
+          <div class="post">
+            <video src="${item.video_url}" controls playsinline loop></video>
+            <div class="caption">${item.caption || ""}</div>
+          </div>
+        `).join("");
       }
 
-      if (!data || !data.length) {
-        feed.innerHTML = '<p class="empty">No videos yet. Tap + Upload to post the first one!</p>';
-        return;
-      }
+      const widget = window.cloudinary.createUploadWidget(
+        { cloudName: CLOUD_NAME, uploadPreset: UPLOAD_PRESET, resourceType: "video" },
+        async (error, result) => {
+          if (!error && result && result.event === "success") {
+            const caption = prompt("Write a caption for your video:") || "";
+            const { error: insertError } = await db
+              .from("videos")
+              .insert([{ video_url: result.info.secure_url, caption }]);
+            if (insertError) {
+              alert("Database save error: " + insertError.message);
+            }
+            loadVideos();
+          }
+        }
+      );
 
-      feed.innerHTML = data.map(item => `
-        <div class="post">
-          <video src="${item.video_url}" controls playsinline loop></video>
-          <div class="caption">${item.caption || ""}</div>
-        </div>
-      `).join("");
+      document.getElementById("uploadBtn").addEventListener("click", () => widget.open());
+      loadVideos();
     }
 
-    const widget = cloudinary.createUploadWidget(
-      { cloudName: CLOUD_NAME, uploadPreset: UPLOAD_PRESET, resourceType: "video" },
-      async (error, result) => {
-        if (!error && result && result.event === "success") {
-          const caption = prompt("Write a caption for your video:") || "";
-          const { error: insertError } = await db
-            .from("videos")
-            .insert([{ video_url: result.info.secure_url, caption }]);
-          if (insertError) {
-            alert("Database save error: " + insertError.message);
-          }
-          loadVideos();
-        }
-      }
-    );
-
-    document.getElementById("uploadBtn").addEventListener("click", () => widget.open());
-    loadVideos();
+    startApp();
   </script>
 </body>
 </html>
