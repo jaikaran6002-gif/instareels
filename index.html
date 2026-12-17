@@ -23,7 +23,7 @@
     .post { border-bottom: 1px solid #222; margin-bottom: 16px; padding-bottom: 12px; }
     video { width: 100%; max-height: 75vh; background: #111; display: block; }
     .caption { padding: 10px 14px; font-size: 14px; line-height: 1.4; }
-    .empty { text-align: center; color: #888; margin-top: 60px; }
+    .empty { text-align: center; color: #888; margin-top: 60px; padding: 0 20px; }
   </style>
 </head>
 <body>
@@ -50,7 +50,12 @@
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error || !data || !data.length) {
+      if (error) {
+        feed.innerHTML = `<p class="empty">Database error: ${error.message}</p>`;
+        return;
+      }
+
+      if (!data || !data.length) {
         feed.innerHTML = '<p class="empty">No videos yet. Tap + Upload to post the first one!</p>';
         return;
       }
@@ -68,7 +73,12 @@
       async (error, result) => {
         if (!error && result && result.event === "success") {
           const caption = prompt("Write a caption for your video:") || "";
-          await db.from("videos").insert([{ video_url: result.info.secure_url, caption }]);
+          const { error: insertError } = await db
+            .from("videos")
+            .insert([{ video_url: result.info.secure_url, caption }]);
+          if (insertError) {
+            alert("Database save error: " + insertError.message);
+          }
           loadVideos();
         }
       }
